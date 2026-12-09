@@ -40,7 +40,7 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 <header>
   <div class="hd">
     <h1>送り主チェッカー</h1>
-    <p>送り状を撮ると「ご依頼主」欄を読み取り、過去の記録と主な通販事業者の一覧に照らして、不審な点を知らせます。</p>
+    <p>送り主名・住所・電話番号を1項目ずつ撮影して読み取り、過去の記録と主な通販事業者の一覧に照らして、不審な点を知らせます。</p>
   </div>
   <nav aria-label="画面">
     <a href="#scan" data-v="scan">読み取り</a>
@@ -54,10 +54,16 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 .slip{background:var(--paper);border:2px solid var(--ink);border-radius:6px;box-shadow:0 6px 0 -2px var(--kraft),0 14px 30px -18px #0006;position:relative}
 .cap{display:grid;gap:10px;padding:18px;border-bottom:2px dashed var(--line)}
 .cap .row{display:flex;flex-wrap:wrap;gap:8px}
-.cap label.btn{display:inline-flex;align-items:center;gap:8px;font-weight:700}
-.cap label.btn input{position:absolute;opacity:0;width:1px;height:1px}
-#prev{max-height:220px;max-width:100%;border:1px solid var(--line);border-radius:6px;object-fit:contain;justify-self:start}
+.steps{margin:0;padding-left:1.3em}.steps li{margin:2px 0}
 #stat{min-height:1.6em}
+.cf{padding:12px 14px 12px;border-bottom:1px solid var(--line)}
+.cf .ch{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:6px}
+.cf .ch .ok{color:var(--ai);font-size:14px}
+.ci{display:flex;gap:8px;align-items:stretch}.ci input{flex:1 1 auto;width:auto;font-size:17px}
+.ci button{flex:none;white-space:nowrap;font-weight:700}
+.cs{display:flex;align-items:center;gap:10px;margin-top:6px;min-height:20px}
+.cs img{height:44px;max-width:62%;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff}
+.cs small{color:var(--mute);font-size:13px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr)}
 @media(min-width:600px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.wide{grid-column:1/-1}}
 .f{border-bottom:1px solid var(--line);padding:8px 14px 10px}
@@ -76,23 +82,25 @@ fieldset{border:0;margin:0;padding:6px 14px 14px}fieldset legend{font-weight:700
 <main id="v-scan" class="band"><div class="wrap">
   <div class="slip">
     <div class="cap">
-      <h2 style="font-size:22px">送り状を読み取る</h2>
-      <div class="row">
-        <button id="camBtn" class="pri" type="button">📷 撮影する</button><input id="cam" type="file" accept="image/*" capture="environment" class="hide">
-        <label class="btn">写真を選ぶ<input id="pick" type="file" accept="image/*"></label>
-        <button id="demo" type="button">サンプルで試す</button>
-        <button id="clr" type="button">クリア</button>
-      </div>
-      <img id="prev" class="hide" alt="撮影した送り状">
-      <details id="rawbox" class="hide"><summary style="min-height:44px;cursor:pointer">読み取った文字（全文）</summary><textarea id="raw" rows="6" readonly></textarea></details>
-      <div id="stat" class="small" role="status">ご依頼主（差出人）の欄がはっきり写るように撮ってください。読み取れない場合は下の欄に手で入力できます。</div>
+      <h2 style="font-size:22px">送り主を1項目ずつ撮影</h2>
+      <ol class="steps small">
+        <li>①送り主名 ②住所 ③電話番号 の「📷撮影」を順に押す</li>
+        <li>細い枠にその1項目だけを入れて撮る（枠の外は写りません）</li>
+        <li>読み取った文字を確かめ、必要なら直して「照合する」</li>
+      </ol>
+      <div class="row"><button id="demo" type="button">サンプルで試す</button><button id="clr" type="button">クリア</button></div>
+      <div id="stat" class="small" role="status">撮影済み 0 / 3</div>
+      <input id="fileIn" type="file" accept="image/*" capture="environment" class="hide">
     </div>
+    <div class="cf" data-k="name"><div class="ch"><label for="f_name">① 送り主名（会社名・店名・個人名）</label><span class="ok"></span></div>
+      <div class="ci"><input id="f_name" autocomplete="off"><button class="pri" type="button" data-cam="name">📷 撮影</button></div><div class="cs"><img alt="撮影した送り主名" class="hide"><small></small></div></div>
+    <div class="cf" data-k="address"><div class="ch"><label for="f_address">② 住所</label><span class="ok"></span></div>
+      <div class="ci"><input id="f_address" autocomplete="off"><button class="pri" type="button" data-cam="address">📷 撮影</button></div><div class="cs"><img alt="撮影した住所" class="hide"><small></small></div></div>
+    <div class="cf" data-k="phone"><div class="ch"><label for="f_phone">③ 電話番号</label><span class="ok"></span></div>
+      <div class="ci"><input id="f_phone" inputmode="tel" autocomplete="off"><button class="pri" type="button" data-cam="phone">📷 撮影</button></div><div class="cs"><img alt="撮影した電話番号" class="hide"><small></small></div></div>
     <div class="grid">
-      <label class="f"><span>ご依頼主（名前）</span><input id="f_name" autocomplete="off"></label>
-      <label class="f"><span>会社名・店舗名</span><input id="f_company" autocomplete="off"></label>
-      <label class="f wide"><span>住所</span><input id="f_address" autocomplete="off"></label>
-      <label class="f"><span>郵便番号</span><input id="f_postal" inputmode="numeric" autocomplete="off"></label>
-      <label class="f"><span>電話番号</span><input id="f_phone" inputmode="tel" autocomplete="off"></label>
+      <label class="f"><span>郵便番号（住所の撮影で自動入力）</span><input id="f_postal" inputmode="numeric" autocomplete="off"></label>
+      <label class="f"><span>ブランド・サービス名（任意）</span><input id="f_company" autocomplete="off"></label>
       <label class="f"><span>国・地域</span><input id="f_country" placeholder="日本" autocomplete="off"></label>
       <label class="f"><span>運送会社</span><input id="f_carrier" autocomplete="off"></label>
       <label class="f wide"><span>伝票番号（任意・記録には残しません）</span><input id="f_tracking" autocomplete="off"></label>
@@ -128,17 +136,25 @@ fieldset{border:0;margin:0;padding:6px 14px 14px}fieldset legend{font-weight:700
 </style>
   <section id="res" class="slip hide" aria-live="polite"></section>
 <style>
-#camv{position:fixed;inset:0;z-index:50;background:#000;display:grid;grid-template-rows:minmax(0,1fr) auto}
-#vid{width:100%;height:100%;object-fit:contain;background:#000}
-#camv .gd{position:absolute;left:6%;right:6%;top:18%;bottom:30%;border:3px dashed #fff9;border-radius:12px;pointer-events:none;display:grid;place-items:end center;padding-bottom:8px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
-.cbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px max(16px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-bottom));background:#000}
+#camv{position:fixed;inset:0;z-index:50;background:#000;display:grid;grid-template-rows:minmax(0,1fr) auto;color:#fff}
+#camv .vw{position:relative;overflow:hidden}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#slit{position:absolute;left:4%;width:92%;top:46%;transform:translateY(-50%);aspect-ratio:6/1;max-height:42%;border:2px solid #fff;border-radius:6px;box-shadow:0 0 0 200vmax #000}
+#slit::before,#slit::after{content:"";position:absolute;width:18px;height:18px;border:4px solid #ffd54a}
+#slit::before{left:-5px;top:-5px;border-right:0;border-bottom:0}#slit::after{right:-5px;bottom:-5px;border-left:0;border-top:0}
+#slitLab{position:absolute;left:0;right:0;bottom:calc(100% + 18px);text-align:center;font:700 20px/1.3 "Zen Kaku Gothic New",sans-serif}
+#slitHint{position:absolute;left:0;right:0;top:calc(100% + 16px);text-align:center;font-size:14px;color:#ddd;padding:0 12px}
+#zoomBox{position:absolute;left:8%;right:8%;bottom:14px;display:flex;align-items:center;gap:10px;font-size:14px}
+#zoomBox input{accent-color:#ffd54a;border:0;background:transparent}
+.cbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px max(16px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-bottom));background:#000}
 .cbar button{background:#222;color:#fff;border-color:#666;min-width:84px}
 .cbar .shot{width:76px;height:76px;min-width:76px;border-radius:50%;background:#fff;border:6px solid #888;padding:0}
 .cbar .shot:active{transform:scale(.94)}
 </style>
 <div id="camv" class="hide" role="dialog" aria-modal="true" aria-label="カメラで撮影">
-  <video id="vid" playsinline autoplay muted></video>
-  <div class="gd">ご依頼主（差出人）の欄を枠に入れて撮影</div>
+  <div class="vw"><video id="vid" playsinline autoplay muted></video>
+    <div id="slit"><div id="slitLab"></div><div id="slitHint"></div></div>
+    <div id="zoomBox" class="hide"><span>ズーム</span><input id="zoom" type="range" min="1" max="1" step="0.1" value="1" aria-label="ズーム"></div></div>
   <div class="cbar"><button id="cx" type="button">閉じる</button><button id="shot" class="shot" type="button" aria-label="シャッター"></button><button id="flip" type="button">切替</button></div>
 </div>
 </div></main>
@@ -337,64 +353,76 @@ function renderRefs(){const q=norm($('#rq').value);$('#refs').innerHTML=Object.k
   return L.length?`<div class="card"><h3>${CAT[c]} <span class="small">${L.length}件</span></h3><div class="meta" style="gap:6px 14px;color:var(--ink)">${L.map(r=>`<span title="${esc(r.a.join(' / '))}">${esc(r.n)}${r.a.length>1?`<span class="small">（${esc(r.a.slice(1,3).join('、'))}${r.a.length>3?' ほか':''}）</span>`:''}</span>`).join('')}</div></div>`:''}).join('')||'<div class="empty">該当なし</div>'}
 $('#rq').oninput=renderRefs;
 
-async function shrink(file){try{const b=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.85))}catch(_){return file}}
-const PROMPT=`これは日本の宅配便・郵便物の送り状（配送ラベル）の写真です。「ご依頼主」「送り主」「差出人」「From」「Sender」「Shipper」欄の情報だけを読み取ってください。お届け先（受取人）の名前・住所・電話番号は絶対に出力しないでください。ただし、送り主の名前が受取人の名前と同じかどうかだけは判定してください。
-次のキーを持つJSONだけを返してください（説明文なし）:
-{"name":"送り主の個人名または表示名","company":"会社名・店舗名・サービス名","address":"送り主の住所","postal":"送り主の郵便番号","phone":"送り主の電話番号","country":"送り主の国または地域（日本なら「日本」）","overseas":海外からの発送ならtrue,"carrier":"運送会社名","tracking":"伝票番号・追跡番号","cod":代金引換または着払いの表示があればtrue,"same_as_recipient":送り主名が受取人名と同じならtrue,"note":"読み取りにくかった点（短く）"}
-読めない項目は空文字にし、推測で埋めないでください。送り状が写っていない場合は note にその旨を書いてください。`;
-let sampleFn=null,tess=null;
+const FD={
+  name:{lab:'① 送り主名',ar:'6/1',lang:'jpn',psm:'7',hint:'会社名・店名・個人名の1行だけを枠に入れてください'},
+  address:{lab:'② 住所',ar:'3.4/1',lang:'jpn',psm:'6',hint:'〒から番地・建物名まで（2行まで）を枠に入れてください'},
+  phone:{lab:'③ 電話番号',ar:'7/1',lang:'eng',psm:'7',wl:'0123456789-+() ',hint:'電話番号の数字だけを枠に入れてください'}};
+const CF=k=>document.querySelector(`.cf[data-k="${k}"]`);
+const done=new Set();
+function updStat(){$('#stat').textContent=`撮影済み ${done.size} / 3`+(done.size===3?'　→ 内容を確かめて「照合する」を押してください':'')}
+let sampleFn=null,tess=null,prog=null;const WK={};
 function loadTess(){return tess||(tess=new Promise((ok,ng)=>{if(window.Tesseract)return ok(window.Tesseract);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tess=null;ng(new Error('OCRライブラリを読み込めません（ネット接続を確認）'))};document.head.append(s)}))}
-function parseLabel(t){t=t.normalize('NFKC').replace(/([^\x00-\x7f]) (?=[^\x00-\x7f])/g,'$1');
-  const L=t.split(/\n/).map(x=>x.trim()).filter(Boolean);const i=L.findIndex(x=>/ご依頼主|ご依頼人|依頼主|差出人|送り主|発送元|発送者|\bfrom\b|sender|shipper/i.test(x));
-  const o={cod:/代金引換|代引|着払/.test(t),overseas:OVS.test(t)};if(i<0)return{o,found:false};
-  const seg=L.slice(i,i+6),src=seg.join('\n');
-  o.postal=(src.match(/〒?\s*(\d{3}-?\d{4})/)||[])[1]||'';
-  o.phone=(src.match(/\+?[\d(][\d\-\s()]{7,}\d/g)||[]).map(x=>x.trim()).find(x=>{const d=dg(x);return d.length>=10&&d.length<=13})||'';
-  const lab=/^.*?(ご依頼主|ご依頼人|依頼主|差出人|送り主|発送元|発送者|from|sender|shipper)\s*[:：様]?\s*/i;
-  o.company=(seg.find(x=>/株式会社|有限会社|合同会社|\(株\)|co\.,?\s?ltd|inc\.?|store|shop|店/i.test(x)&&!/\d{3}/.test(x))||'').replace(lab,'');
-  o.address=(seg.find(x=>/[都道府県市区町村]|district|city|province|road|street/i.test(x)&&/\d/.test(x))||'').replace(/^〒?\s*\d{3}-?\d{4}\s*/,'');
-  const first=seg[0].replace(/^.*?(ご依頼主|ご依頼人|依頼主|差出人|送り主|発送元|発送者|from|sender|shipper)\s*[:：様]?\s*/i,'');
-  o.name=o.company?'':(first||seg.find(x=>x!==o.address&&!/\d{3}/.test(x))||'').slice(0,40);
-  for(const k of ['postal','phone','company','address','name'])o[k]=(o[k]||'').replace(/^(TEL|電話|〒)\s*[:：]?\s*/i,'').trim();
-  return{o,found:true}}
-async function ocrRead(file){const st=$('#stat');$('#go').disabled=true;
-  try{st.textContent='文字認識の準備中…（初回は日本語データの読み込みに時間がかかります）';const T=await loadTess();
-    const blob=await shrink(file);const w=await T.createWorker('jpn+eng',1,{logger:m=>{if(m.status==='recognizing text')st.textContent='文字を読み取り中… '+Math.round(m.progress*100)+'%'}});
-    const {data}=await w.recognize(blob);await w.terminate();const txt=data.text||'';$('#raw').value=txt;$('#rawbox').classList.remove('hide');
-    const {o,found}=parseLabel(txt);fillForm(o);
-    st.textContent=found?'読み取りました（簡易OCR）。誤りが多いことがあるので、写真と見比べて直してから「照合する」を押してください。':'「ご依頼主」欄を見つけられませんでした。下の「読み取った文字」を見ながら手で入力してください。';if(found)run()}
-  catch(e){st.textContent='読み取りに失敗しました：'+((e&&e.message)||e)+'　手入力もできます。'}finally{$('#go').disabled=false}}
-async function onPhoto(file){if(!file)return;const st=$('#stat');const img=$('#prev');try{img.src=URL.createObjectURL(file);img.classList.remove('hide')}catch(_){}
-  if(!sampleFn){await ocrRead(file);return}
-  st.textContent='読み取り中…（10〜20秒ほど）';$('#go').disabled=true;
-  try{const blob=await shrink(file);const j=await sampleFn.json(PROMPT,{images:[blob]});
-    if(!j||typeof j!=='object')throw new Error('読み取り結果が空でした');
-    const o={};for(const k of F)o[k]=typeof j[k]==='string'?j[k]:'';o.cod=j.cod===true;o.overseas=j.overseas===true;o.same=j.same_as_recipient===true;fillForm(o);
-    st.textContent='読み取りました。誤りがあれば直して「照合する」を押し直してください。'+(j.note?'（'+String(j.note).slice(0,80)+'）':'');run()}
-  catch(e){st.textContent=e&&e.code==='not_granted'?'自動読み取りが許可されませんでした。下の欄に手入力してください。':e&&e.code==='rate_limited'?'混み合っています。少し待ってから再度撮影するか、手入力してください。':'読み取りに失敗しました：'+((e&&e.message)||e)+'　手入力もできます。'}
-  finally{$('#go').disabled=false}}
-let stream=null,facing='environment';
+function getW(lang){return WK[lang]||(WK[lang]=loadTess().then(T=>T.createWorker(lang,1,{logger:m=>{if(m.status==='recognizing text'&&prog)prog(m.progress)}})).catch(e=>{delete WK[lang];throw e}))}
+/* 切り抜いた範囲を拡大・白黒化・コントラスト補正 */
+function enhance(src,sx,sy,sw,sh){const k=Math.max(.5,Math.min(3,1800/sw)),P=24,w=Math.round(sw*k),h=Math.round(sh*k);
+  const c=document.createElement('canvas');c.width=w+P*2;c.height=h+P*2;const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(src,sx,sy,sw,sh,P,P,w,h);
+  const id=x.getImageData(P,P,w,h),d=id.data,hist=new Uint32Array(256);
+  for(let i=0;i<d.length;i+=4){const g=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)|0;d[i]=g;hist[g]++}
+  const n=w*h;let lo=0,hi=255,a=0;while(lo<254&&(a+=hist[lo])<n*.02)lo++;a=0;while(hi>1&&(a+=hist[hi])<n*.02)hi--;if(hi-lo<24){lo=0;hi=255}
+  const m=255/(hi-lo);for(let i=0;i<d.length;i+=4){const g=Math.max(0,Math.min(255,(d[i]-lo)*m));d[i]=d[i+1]=d[i+2]=g}
+  x.putImageData(id,P,P);return c}
+function cropSlit(){const v=$('#vid'),vr=v.getBoundingClientRect(),sr=$('#slit').getBoundingClientRect(),vw=v.videoWidth,vh=v.videoHeight;
+  const sc=Math.max(vr.width/vw,vr.height/vh),ox=vr.left+(vr.width-vw*sc)/2,oy=vr.top+(vr.height-vh*sc)/2;
+  let sx=Math.max(0,(sr.left+2-ox)/sc),sy=Math.max(0,(sr.top+2-oy)/sc),sw=Math.min(vw-sx,(sr.width-4)/sc),sh=Math.min(vh-sy,(sr.height-4)/sc);
+  return enhance(v,sx,sy,sw,sh)}
+const clean=t=>String(t||'').normalize('NFKC').replace(/[|_¦\[\]{}<>~^`"“”‘’]/g,'').replace(/\s+/g,' ').replace(/([^\x00-\x7f]) (?=[^\x00-\x7f])/g,'$1').replace(/([^\x00-\x7f]) (?=[^\x00-\x7f])/g,'$1').trim();
+const POST={
+  name:t=>({name:clean(t).replace(/^(ご依頼主|ご依頼人|依頼主|差出人|送り主|発送元|発送者|from|sender|shipper)\s*[:：]?\s*/i,'').replace(/\s*(様|殿|御中)$/,'')}),
+  address:t=>{let s=clean(t);const pm=s.match(/〒?\s*(\d{3})\s*[-ー−―‐]?\s*(\d{4})/);const o={};if(pm){o.postal=pm[1]+'-'+pm[2];s=s.replace(pm[0],' ')}
+    o.address=s.replace(/^(ご住所|住所)\s*[:：]?\s*/,'').replace(/\s+/g,' ').trim();if(OVS.test(o.address))o.overseas=true;return o},
+  phone:t=>{const s=String(t||'').normalize('NFKC');const c=(s.match(/\+?[\d(][\d\-\s()]{7,}\d/g)||[]).map(x=>x.replace(/\s+/g,'').trim()).find(x=>{const n=dg(x).length;return n>=10&&n<=13});
+    return{phone:c||(dg(s).length>=9?dg(s):s.trim())}}};
+async function ocrField(k,cv){const box=CF(k),st=box.querySelector('small'),img=box.querySelector('img'),btn=box.querySelector('button');
+  img.src=cv.toDataURL('image/jpeg',.8);img.classList.remove('hide');btn.disabled=true;$('#go').disabled=true;let text='';
+  try{if(sampleFn){st.textContent='読み取り中…';const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));
+      const r=await sampleFn(`この画像は宅配便の送り状から「${FD[k].lab.slice(2)}」の欄だけを切り取ったものです。写っている文字をそのまま書き出してください。説明や補足は書かず、文字だけを返してください。読めない文字は推測せず「?」にしてください。`,{images:[blob]});text=r.text||''}
+    else{st.textContent='文字認識の準備中…（初回は数十秒かかります）';const w=await getW(FD[k].lang);
+      const p={tessedit_pageseg_mode:FD[k].psm,preserve_interword_spaces:'1'};if(FD[k].wl)p.tessedit_char_whitelist=FD[k].wl;await w.setParameters(p);
+      prog=v=>{st.textContent='読み取り中… '+Math.round(v*100)+'%'};const {data}=await w.recognize(cv);prog=null;text=data.text||''}
+    const o=POST[k](text);fillForm(o);if('overseas'in o)$('#f_overseas').checked=true;
+    const v=o[k]||'';done.add(k);box.querySelector('.ok').textContent=v?'✓ 読み取り済み':'';
+    st.textContent=v?'写真と見比べて、違っていれば直接直してください。':'文字を読み取れませんでした。もう一度撮るか、手で入力してください。'}
+  catch(e){st.textContent=e&&e.code==='not_granted'?'自動読み取りが許可されませんでした。手で入力してください。':'読み取りに失敗しました：'+((e&&e.message)||e)}
+  finally{btn.disabled=false;$('#go').disabled=false;updStat();const nx=['name','address','phone'].find(x=>!done.has(x));if(nx&&k!==nx)$('#stat').textContent+=`　次は「${FD[nx].lab}」を撮影`}}
+let stream=null,facing='environment',camK='name';
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 function closeCam(){stopCam();$('#camv').classList.add('hide');document.body.style.overflow=''}
-async function startCam(){stopCam();stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}});const v=$('#vid');v.srcObject=stream;try{await v.play()}catch(_){}}
-async function openCam(){const st=$('#stat');
-  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){st.textContent='この開き方ではカメラを直接使えません（HTTPSのURLで開いてください）。撮影/写真選択の画面を開きます。';$('#cam').click();return}
+async function startCam(){stopCam();stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}});
+  const v=$('#vid');v.srcObject=stream;try{await v.play()}catch(_){}
+  const tr=stream.getVideoTracks()[0],cap=tr&&tr.getCapabilities?tr.getCapabilities():{},z=$('#zoom');
+  if(cap.zoom&&cap.zoom.max>cap.zoom.min){z.min=cap.zoom.min;z.max=Math.min(cap.zoom.max,8);z.step=cap.zoom.step||.1;z.value=cap.zoom.min;$('#zoomBox').classList.remove('hide');
+    z.oninput=()=>{tr.applyConstraints({advanced:[{zoom:+z.value}]}).catch(()=>{})}}else $('#zoomBox').classList.add('hide')}
+async function openCam(k){camK=k;const st=CF(k).querySelector('small'),d=FD[k];
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){st.textContent='この開き方ではカメラを直接使えません（HTTPSのURLで開いてください）。写真の撮影/選択画面を開きます。';$('#fileIn').click();return}
+  $('#slit').style.aspectRatio=d.ar;$('#slitLab').textContent=d.lab;$('#slitHint').textContent=d.hint+'。枠いっぱいに近づけると精度が上がります。';
   $('#camv').classList.remove('hide');document.body.style.overflow='hidden';
-  try{await startCam();st.textContent='カメラを起動しました。'}
-  catch(e){closeCam();const n=e&&e.name;st.textContent=n==='NotAllowedError'?'カメラの使用が許可されていません。アドレスバーの鍵マーク（iPhoneは「設定→Safari→カメラ」）で許可してから、もう一度押してください。':n==='NotFoundError'?'カメラが見つかりません。「写真を選ぶ」から画像を選んでください。':'カメラを起動できませんでした（'+((e&&e.message)||n)+'）。「写真を選ぶ」も使えます。'}}
-$('#camBtn').onclick=openCam;
+  try{await startCam()}catch(e){closeCam();const n=e&&e.name;st.textContent=n==='NotAllowedError'?'カメラの使用が許可されていません。アドレスバーの鍵マーク（iPhoneは「設定→Safari→カメラ」）で許可してから、もう一度押してください。':n==='NotFoundError'?'カメラが見つかりません。':'カメラを起動できませんでした（'+((e&&e.message)||n)+'）。'}}
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>openCam(b.dataset.cam));
 $('#cx').onclick=closeCam;
 $('#flip').onclick=async()=>{facing=facing==='environment'?'user':'environment';try{await startCam()}catch(_){}};
-$('#shot').onclick=()=>{const v=$('#vid');if(!v.videoWidth){$('#stat').textContent='映像の準備中です。少し待ってから押してください。';return}
-  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>{closeCam();if(b)onPhoto(b)},'image/jpeg',.92)};
+$('#shot').onclick=()=>{const v=$('#vid');if(!v.videoWidth){$('#slitHint').textContent='映像の準備中です。少し待ってから押してください。';return}
+  const cv=cropSlit();closeCam();ocrField(camK,cv)};
+$('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await createImageBitmap(f);ocrField(camK,enhance(b,0,0,b.width,b.height))}catch(err){CF(camK).querySelector('small').textContent='画像を開けませんでした。'}};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&stream)closeCam()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)closeCam()});
-$('#cam').onchange=e=>{onPhoto(e.target.files[0]);e.target.value=''};$('#pick').onchange=e=>{onPhoto(e.target.files[0]);e.target.value=''};
+['name','address','phone'].forEach(k=>$('#f_'+k).addEventListener('input',()=>{if($('#f_'+k).value.trim())done.add(k);else done.delete(k);updStat()}));
 function run(){cur=evaluate(readForm());showResult(cur)}
 $('#go').onclick=run;
 document.querySelectorAll('input[name=ord]').forEach(i=>i.onchange=()=>{if(cur)run()});
-$('#clr').onclick=()=>{$('#rawbox').classList.add('hide');fillForm({name:'',company:'',address:'',postal:'',phone:'',country:'',carrier:'',tracking:'',cod:false,overseas:false,same:false});$('#prev').classList.add('hide');$('#res').classList.add('hide');cur=null;$('#stat').textContent='クリアしました。'};
-$('#demo').onclick=()=>{fillForm({name:'',company:'Amazom Japan Store',address:'Bao\'an District, Shenzhen, Guangdong, China',postal:'518000',phone:'',country:'中国',carrier:'日本郵便',tracking:'',cod:false,overseas:true,same:false});document.querySelector('input[name=ord][value=no]').checked=true;$('#stat').textContent='サンプルの送り主を入力しました（架空のデータです）。';run()};
+function resetCaps(){done.clear();document.querySelectorAll('.cf').forEach(b=>{b.querySelector('img').classList.add('hide');b.querySelector('small').textContent='';b.querySelector('.ok').textContent=''});updStat()}
+$('#clr').onclick=()=>{fillForm({name:'',company:'',address:'',postal:'',phone:'',country:'',carrier:'',tracking:'',cod:false,overseas:false,same:false});resetCaps();$('#res').classList.add('hide');cur=null};
+$('#demo').onclick=()=>{resetCaps();fillForm({name:'Amazom Japan Store',company:'',address:'Bao\'an District, Shenzhen, Guangdong, China',postal:'518000',phone:'+86 138 0013 8000',country:'中国',carrier:'日本郵便',tracking:'',cod:false,overseas:true,same:false});document.querySelector('input[name=ord][value=no]').checked=true;$('#stat').textContent='サンプルの送り主を入力しました（架空のデータです）。';run()};
 
 /* 保存先：アカウント（db）→ なければこの端末 */
 const local={load(){try{return JSON.parse(localStorage.getItem(LK)||'[]')}catch(_){return[]}},save(){try{localStorage.setItem(LK,JSON.stringify(recs))}catch(_){}}};
