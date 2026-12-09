@@ -78,7 +78,7 @@ fieldset{border:0;margin:0;padding:6px 14px 14px}fieldset legend{font-weight:700
     <div class="cap">
       <h2 style="font-size:22px">送り状を読み取る</h2>
       <div class="row">
-        <label class="btn pri">📷 撮影する<input id="cam" type="file" accept="image/*" capture="environment"></label>
+        <button id="camBtn" class="pri" type="button">📷 撮影する</button><input id="cam" type="file" accept="image/*" capture="environment" class="hide">
         <label class="btn">写真を選ぶ<input id="pick" type="file" accept="image/*"></label>
         <button id="demo" type="button">サンプルで試す</button>
         <button id="clr" type="button">クリア</button>
@@ -127,6 +127,20 @@ fieldset{border:0;margin:0;padding:6px 14px 14px}fieldset legend{font-weight:700
 .tip{margin:0 18px 14px;padding:12px 14px;background:var(--tint);border-radius:8px;border-left:4px solid var(--red)}
 </style>
   <section id="res" class="slip hide" aria-live="polite"></section>
+<style>
+#camv{position:fixed;inset:0;z-index:50;background:#000;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#vid{width:100%;height:100%;object-fit:contain;background:#000}
+#camv .gd{position:absolute;left:6%;right:6%;top:18%;bottom:30%;border:3px dashed #fff9;border-radius:12px;pointer-events:none;display:grid;place-items:end center;padding-bottom:8px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
+.cbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px max(16px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-bottom));background:#000}
+.cbar button{background:#222;color:#fff;border-color:#666;min-width:84px}
+.cbar .shot{width:76px;height:76px;min-width:76px;border-radius:50%;background:#fff;border:6px solid #888;padding:0}
+.cbar .shot:active{transform:scale(.94)}
+</style>
+<div id="camv" class="hide" role="dialog" aria-modal="true" aria-label="カメラで撮影">
+  <video id="vid" playsinline autoplay muted></video>
+  <div class="gd">ご依頼主（差出人）の欄を枠に入れて撮影</div>
+  <div class="cbar"><button id="cx" type="button">閉じる</button><button id="shot" class="shot" type="button" aria-label="シャッター"></button><button id="flip" type="button">切替</button></div>
+</div>
 </div></main>
 
 <style>
@@ -359,6 +373,22 @@ async function onPhoto(file){if(!file)return;const st=$('#stat');const img=$('#p
     st.textContent='読み取りました。誤りがあれば直して「照合する」を押し直してください。'+(j.note?'（'+String(j.note).slice(0,80)+'）':'');run()}
   catch(e){st.textContent=e&&e.code==='not_granted'?'自動読み取りが許可されませんでした。下の欄に手入力してください。':e&&e.code==='rate_limited'?'混み合っています。少し待ってから再度撮影するか、手入力してください。':'読み取りに失敗しました：'+((e&&e.message)||e)+'　手入力もできます。'}
   finally{$('#go').disabled=false}}
+let stream=null,facing='environment';
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function closeCam(){stopCam();$('#camv').classList.add('hide');document.body.style.overflow=''}
+async function startCam(){stopCam();stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}});const v=$('#vid');v.srcObject=stream;try{await v.play()}catch(_){}}
+async function openCam(){const st=$('#stat');
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){st.textContent='この開き方ではカメラを直接使えません（HTTPSのURLで開いてください）。撮影/写真選択の画面を開きます。';$('#cam').click();return}
+  $('#camv').classList.remove('hide');document.body.style.overflow='hidden';
+  try{await startCam();st.textContent='カメラを起動しました。'}
+  catch(e){closeCam();const n=e&&e.name;st.textContent=n==='NotAllowedError'?'カメラの使用が許可されていません。アドレスバーの鍵マーク（iPhoneは「設定→Safari→カメラ」）で許可してから、もう一度押してください。':n==='NotFoundError'?'カメラが見つかりません。「写真を選ぶ」から画像を選んでください。':'カメラを起動できませんでした（'+((e&&e.message)||n)+'）。「写真を選ぶ」も使えます。'}}
+$('#camBtn').onclick=openCam;
+$('#cx').onclick=closeCam;
+$('#flip').onclick=async()=>{facing=facing==='environment'?'user':'environment';try{await startCam()}catch(_){}};
+$('#shot').onclick=()=>{const v=$('#vid');if(!v.videoWidth){$('#stat').textContent='映像の準備中です。少し待ってから押してください。';return}
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>{closeCam();if(b)onPhoto(b)},'image/jpeg',.92)};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&stream)closeCam()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)closeCam()});
 $('#cam').onchange=e=>{onPhoto(e.target.files[0]);e.target.value=''};$('#pick').onchange=e=>{onPhoto(e.target.files[0]);e.target.value=''};
 function run(){cur=evaluate(readForm());showResult(cur)}
 $('#go').onclick=run;
