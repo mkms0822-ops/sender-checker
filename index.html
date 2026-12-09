@@ -51,6 +51,10 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 </header>
 
 <style>
+.qrw{background:#b3211b;color:#fff;border:3px solid #000;border-radius:8px;padding:14px 16px 10px;margin-bottom:18px;box-shadow:0 6px 0 -2px #000}
+.qrh{display:flex;align-items:center;gap:10px;font:900 clamp(20px,5vw,26px)/1.2 "Zen Kaku Gothic New",sans-serif}
+.qri{flex:none;width:36px;height:36px;border-radius:50%;background:#fff;color:#b3211b;display:grid;place-items:center;font-size:24px}
+.qrw ul{margin:8px 0 4px;padding-left:1.2em}.qrw li{margin:4px 0;line-height:1.55}.qrw b{background:#0003;padding:0 3px;border-radius:3px}
 .slip{background:var(--paper);border:2px solid var(--ink);border-radius:6px;box-shadow:0 6px 0 -2px var(--kraft),0 14px 30px -18px #0006;position:relative}
 .cap{display:grid;gap:10px;padding:18px;border-bottom:2px dashed var(--line)}
 .cap .row{display:flex;flex-wrap:wrap;gap:8px}
@@ -80,6 +84,15 @@ fieldset{border:0;margin:0;padding:6px 14px 14px}fieldset legend{font-weight:700
 .act{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 16px}
 </style>
 <main id="v-scan" class="band"><div class="wrap">
+  <div class="qrw" role="note">
+    <div class="qrh"><span class="qri" aria-hidden="true">!</span><strong>QRコードは絶対に読み込まない</strong></div>
+    <ul>
+      <li>身に覚えのない荷物の<b>中身・同封の紙・送り状の住所の近く</b>に貼られたQRコードは、<b>スマホで読み込まないでください</b>。</li>
+      <li>読み込んだ先で<b>クレジットカード番号・暗証番号・パスワード・住所・電話番号・銀行口座</b>などを求められても、<b>絶対に入力しないでください</b>。</li>
+      <li>「受け取り確認」「返品手続き」「再配達」「プレゼント当選」「送料の支払い」などの言葉で誘導されても同じです。</li>
+      <li>もし入力してしまったら、すぐにカード会社・銀行に連絡し、消費者ホットライン <b>188</b> に相談してください。</li>
+    </ul>
+  </div>
   <div class="slip">
     <div class="cap">
       <h2 style="font-size:22px">送り主を1項目ずつ撮影</h2>
@@ -199,6 +212,15 @@ fieldset{border:0;margin:0;padding:6px 14px 14px}fieldset legend{font-weight:700
 </style>
 <section id="v-help" class="band hide"><div class="wrap help">
   <h2 style="font-size:28px">身に覚えのない荷物が届いたら</h2>
+  <div class="qrw" role="note">
+    <div class="qrh"><span class="qri" aria-hidden="true">!</span><strong>QRコードは絶対に読み込まない</strong></div>
+    <ul>
+      <li>身に覚えのない荷物の<b>中身・同封の紙・送り状の住所の近く</b>に貼られたQRコードは、<b>スマホで読み込まないでください</b>。</li>
+      <li>読み込んだ先で<b>クレジットカード番号・暗証番号・パスワード・住所・電話番号・銀行口座</b>などを求められても、<b>絶対に入力しないでください</b>。</li>
+      <li>「受け取り確認」「返品手続き」「再配達」「プレゼント当選」「送料の支払い」などの言葉で誘導されても同じです。</li>
+      <li>もし入力してしまったら、すぐにカード会社・銀行に連絡し、消費者ホットライン <b>188</b> に相談してください。</li>
+    </ul>
+  </div>
   <div class="call"><span>消費者ホットライン（局番なし）</span><strong>188</strong><span class="small">最寄りの消費生活センターにつながります</span></div>
   <h3>受け取る前</h3>
   <ol>
@@ -211,7 +233,8 @@ fieldset{border:0;margin:0;padding:6px 14px 14px}fieldset legend{font-weight:700
     <li>注文や契約がないのに代金目当てで一方的に送り付けられた商品は、2021年7月6日以降、すぐに処分してよく、代金を払う義務もありません。海外から届いたものも同じです。</li>
     <li>海外の発送元へ自分で送り返すのは避ける。中身が模倣品などの場合、関税法上の問題になることがあります。</li>
     <li>クレジットカードや銀行の明細に覚えのない請求がないか確認し、あればすぐカード会社へ。</li>
-    <li>名前と住所が知られている（ブラッシング詐欺の可能性）ので、通販サイトのパスワード変更も検討する。同封のQRコードは読み込まない。</li>
+    <li>名前と住所が知られている（ブラッシング詐欺の可能性）ので、通販サイトのパスワード変更も検討する。</li>
+    <li><b>荷物の中や送り状の近くにQRコードがあっても読み込まない。</b>読み込んでしまっても、開いたサイトにカード情報や個人情報を入力しない。</li>
   </ol>
   <h3>公的な情報</h3>
   <ul>
@@ -319,7 +342,7 @@ const ICON={bad:'✕',warn:'！',ok:'✓',info:'・'};
 function showResult(e){const s=$('#res');s.classList.remove('hide');const r=e.past&&e.past.r;
   s.innerHTML=`<div class="verdict"><div class="stamp c-${e.v[0]}">${esc(e.v[1])}</div><div><h2 style="font-size:26px">${esc(e.v[2])}</h2><p class="small" style="margin:4px 0 0">${esc(e.f.company||e.f.name||'（送り主名なし）')}</p></div></div>
   <ul class="flags">${e.fl.map(x=>`<li><b class="c-${x.lv}" aria-hidden="true">${ICON[x.lv]}</b><span>${esc(x.t)}</span></li>`).join('')}</ul>
-  ${e.no||e.v[0]==='bad'?`<p class="tip">身に覚えのない荷物は、まず受け取らないのが基本です。対処法は「<a href="#help">不審なときは</a>」へ。相談は消費者ホットライン <b>188</b>。</p>`:''}
+  ${e.no||e.v[0]==='bad'?`<p class="tip"><b style="color:var(--red)">⚠ 荷物の中や送り状の近くのQRコードは読み込まず、誘導先でカード情報・個人情報を入力しないでください。</b><br>身に覚えのない荷物は、まず受け取らないのが基本です。対処法は「<a href="#help">不審なときは</a>」へ。相談は消費者ホットライン <b>188</b>。</p>`:''}
   <div class="save"><input id="memo" placeholder="メモ（例：ふだん買う店）" value="${esc(r?r.note||'':'')}">
    <button type="button" data-s="trusted" class="pri">信頼として記録</button><button type="button" data-s="watch">要注意として記録</button><button type="button" data-s="none">記録のみ</button></div>
   <p class="small" id="saved" style="padding:0 18px 14px;margin:0">${r?`記録済みの送り主に追記されます（現在の分類：${esc(SL[r.status||'none'])}）。`:'記録すると次回から照合に使われます。'}</p>`;
