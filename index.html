@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>送り主チェッカー</title>
+<meta name="claude:search" content="宅配便の送り状を撮影して送り主（ご依頼主）の名前・住所・電話番号を読み取り、過去に記録した送り主や主要な国内・海外通販事業者の一覧と照合するツール。初めての送り主、有名事業者に似た名前、代引き、海外発送、以前と違う連絡先などを判定し、要注意の印を付けて記録できる。送り状のような紙のラベル風デザインで、判子のような判定印が出る。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 落ち着いた実務ツール。玄関先で片手で使える。
+   IDEA: 宅配の送り状（複写伝票）。罫線の枠、小さな欄名、判子の判定印。
+   PICTURE: 撮影ボタンと読み取った送り状そのもの＋朱色の判定印。
+   COLOUR/TYPE: 段ボールのクラフト色の帯、白い伝票紙、墨、朱、藍。Zen Kaku Gothic New + BIZ UDPGothic。
+   LAYOUT: 1列。上にタブ、撮影→伝票→判定→記録。600px以上で伝票を2列欄に。 */
+:root{color-scheme:light dark;--bg:light-dark(#efe6d8,#16120e);--paper:light-dark(#fffdf8,#221c16);--ink:light-dark(#1c1813,#f1ebe1);--mute:light-dark(#6b5f50,#b5a997);--line:light-dark(#d6c9b4,#43392e);--kraft:light-dark(#c19362,#6a4f31);--onk:light-dark(#21180f,#f7efe3);--red:light-dark(#c4302a,#ff7468);--ai:light-dark(#1f4e8c,#86b4ff);--amb:light-dark(#9a5a00,#f2b860);--tint:light-dark(#f6efe3,#2b241c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "BIZ UDPGothic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zen Kaku Gothic New",sans-serif;line-height:1.15;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,4vw,48px) max(4vw,14px)}.wrap{max-width:860px;margin:0 auto}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label.btn:focus-within{outline:3px solid var(--ai);outline-offset:2px}
+.pri{background:var(--ink);color:var(--paper)}input,select,textarea{font:inherit;font-size:16px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+.small{font-size:13px;color:var(--mute)}.hide{display:none!important}a{color:var(--ai)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--kraft);color:var(--onk);padding:18px max(4vw,14px) 0;border-bottom:2px solid var(--ink)}
+header h1{font-size:clamp(28px,6vw,40px);font-weight:900}
+header p{margin:6px 0 14px;max-width:60ch}
+nav{display:flex;gap:4px;overflow-x:auto;max-width:860px;margin:0 auto}
+nav a{flex:none;text-decoration:none;color:var(--onk);padding:10px 16px;border:2px solid var(--ink);border-bottom:0;border-radius:10px 10px 0 0;margin-bottom:-2px;font-weight:700;background:transparent}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.hd{max-width:860px;margin:0 auto}
+</style>
+<header>
+  <div class="hd">
+    <h1>送り主チェッカー</h1>
+    <p>送り状を撮ると「ご依頼主」欄を読み取り、過去の記録と主な通販事業者の一覧に照らして、不審な点を知らせます。</p>
+  </div>
+  <nav aria-label="画面">
+    <a href="#scan" data-v="scan">読み取り</a>
+    <a href="#log" data-v="log">記録 <span id="cnt"></span></a>
+    <a href="#refs" data-v="refs">照合リスト</a>
+    <a href="#help" data-v="help">不審なときは</a>
+  </nav>
+</header>
+
+<style>
+.slip{background:var(--paper);border:2px solid var(--ink);border-radius:6px;box-shadow:0 6px 0 -2px var(--kraft),0 14px 30px -18px #0006;position:relative}
+.cap{display:grid;gap:10px;padding:18px;border-bottom:2px dashed var(--line)}
+.cap .row{display:flex;flex-wrap:wrap;gap:8px}
+.cap label.btn{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.cap label.btn input{position:absolute;opacity:0;width:1px;height:1px}
+#prev{max-height:220px;max-width:100%;border:1px solid var(--line);border-radius:6px;object-fit:contain;justify-self:start}
+#stat{min-height:1.6em}
+.grid{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:600px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.wide{grid-column:1/-1}}
+.f{border-bottom:1px solid var(--line);padding:8px 14px 10px}
+@media(min-width:600px){.f:nth-child(odd):not(.wide){border-right:1px solid var(--line)}}
+.f>span{display:block;font-size:13px;color:var(--mute);font-weight:700;margin-bottom:2px}
+.f input{border:0;border-bottom:1px dashed var(--line);border-radius:0;padding:4px 2px;background:transparent}
+.chk{display:flex;flex-wrap:wrap;gap:6px 18px;padding:12px 14px}
+.chk label{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.chk input{width:20px;height:20px}
+fieldset{border:0;margin:0;padding:6px 14px 14px}fieldset legend{font-weight:700;padding:0;margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg label{position:relative}
+.seg input{position:absolute;opacity:0}.seg span{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:999px}
+.seg input:checked+span{border-color:var(--ink);background:var(--ink);color:var(--paper)}.seg input:focus-visible+span{outline:3px solid var(--ai)}
+.act{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 16px}
+</style>
+<main id="v-scan" class="band"><div class="wrap">
+  <div class="slip">
+    <div class="cap">
+      <h2 style="font-size:22px">送り状を読み取る</h2>
+      <div class="row">
+        <label class="btn pri">📷 撮影する<input id="cam" type="file" accept="image/*" capture="environment"></label>
+        <label class="btn">写真を選ぶ<input id="pick" type="file" accept="image/*"></label>
+        <button id="demo" type="button">サンプルで試す</button>
+        <button id="clr" type="button">クリア</button>
+      </div>
+      <img id="prev" class="hide" alt="撮影した送り状">
+      <details id="rawbox" class="hide"><summary style="min-height:44px;cursor:pointer">読み取った文字（全文）</summary><textarea id="raw" rows="6" readonly></textarea></details>
+      <div id="stat" class="small" role="status">ご依頼主（差出人）の欄がはっきり写るように撮ってください。読み取れない場合は下の欄に手で入力できます。</div>
+    </div>
+    <div class="grid">
+      <label class="f"><span>ご依頼主（名前）</span><input id="f_name" autocomplete="off"></label>
+      <label class="f"><span>会社名・店舗名</span><input id="f_company" autocomplete="off"></label>
+      <label class="f wide"><span>住所</span><input id="f_address" autocomplete="off"></label>
+      <label class="f"><span>郵便番号</span><input id="f_postal" inputmode="numeric" autocomplete="off"></label>
+      <label class="f"><span>電話番号</span><input id="f_phone" inputmode="tel" autocomplete="off"></label>
+      <label class="f"><span>国・地域</span><input id="f_country" placeholder="日本" autocomplete="off"></label>
+      <label class="f"><span>運送会社</span><input id="f_carrier" autocomplete="off"></label>
+      <label class="f wide"><span>伝票番号（任意・記録には残しません）</span><input id="f_tracking" autocomplete="off"></label>
+    </div>
+    <div class="chk">
+      <label><input type="checkbox" id="f_cod">代金引換・着払い</label>
+      <label><input type="checkbox" id="f_overseas">海外からの発送</label>
+      <label><input type="checkbox" id="f_same">送り主が自分（受取人）と同じ名前</label>
+    </div>
+    <fieldset>
+      <legend>この荷物、注文した覚えは？</legend>
+      <div class="seg">
+        <label><input type="radio" name="ord" value="yes"><span>ある</span></label>
+        <label><input type="radio" name="ord" value="unk" checked><span>わからない</span></label>
+        <label><input type="radio" name="ord" value="no"><span>ない</span></label>
+      </div>
+    </fieldset>
+    <div class="act"><button id="go" class="pri" type="button">照合する</button></div>
+  </div>
+
+<style>
+#res{margin-top:22px}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;padding:18px}
+.stamp{width:96px;height:96px;border-radius:50%;border:4px double currentColor;display:grid;place-items:center;font:900 22px/1.1 "Zen Kaku Gothic New",sans-serif;transform:rotate(-9deg);text-align:center;animation:pop .35s ease-out}
+@keyframes pop{from{transform:rotate(-9deg) scale(1.4);opacity:0}}
+.c-bad{color:var(--red)}.c-warn{color:var(--amb)}.c-ok{color:var(--ai)}.c-info{color:var(--mute)}
+.flags{list-style:none;margin:0;padding:0 18px 8px}
+.flags li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.flags li b{font-size:18px;line-height:1.3}
+.save{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px 18px;border-top:2px dashed var(--line);align-items:center}
+.save input{flex:1 1 220px;width:auto}
+.tip{margin:0 18px 14px;padding:12px 14px;background:var(--tint);border-radius:8px;border-left:4px solid var(--red)}
+</style>
+  <section id="res" class="slip hide" aria-live="polite"></section>
+</div></main>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.tools input,.tools select{flex:1 1 180px;width:auto}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:8px;padding:14px;margin-bottom:10px}
+.card h3{font-size:18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:700 13px/1 "BIZ UDPGothic",sans-serif;padding:5px 9px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute);margin:6px 0}
+.card .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.card .row button{min-height:40px;padding:6px 12px;font-size:14px}
+.empty{padding:28px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:8px}
+#io{width:100%;min-height:140px;font-size:13px}
+</style>
+<section id="v-log" class="band hide"><div class="wrap">
+  <h2 style="font-size:28px">記録した送り主</h2>
+  <p class="small" id="where">保存先を確認中…</p>
+  <div class="tools">
+    <input id="q" type="search" placeholder="名前・住所・電話で検索">
+    <select id="fs"><option value="">すべて</option><option value="trusted">信頼</option><option value="watch">要注意</option><option value="none">未分類</option></select>
+  </div>
+  <div id="list"></div>
+  <details style="margin-top:18px"><summary style="min-height:44px;cursor:pointer;font-weight:700">書き出し・読み込み</summary>
+    <div class="tools"><button id="exj" type="button">JSONで保存</button><button id="exc" type="button">CSVで保存</button><button id="cpy" type="button">下の欄にJSONを表示</button>
+      <label class="btn">JSONを読み込む<input id="imp" type="file" accept=".json,application/json" class="hide"></label></div>
+    <textarea id="io" class="hide" readonly></textarea>
+  </details>
+</div></section>
+
+<section id="v-refs" class="band hide"><div class="wrap">
+  <h2 style="font-size:28px">照合リスト（事業者名）</h2>
+  <p>主な通販・フリマ・海外通販・運送会社の<strong>名前と表記ゆれ</strong>を収録しています。名前が一致すれば「既知」、よく似ているのに一致しない場合は「なりすましの可能性」として知らせます。</p>
+  <p class="small">事業者の出荷元住所は倉庫ごとに異なり頻繁に変わるため、住所は収録していません。住所・電話番号の照合は「記録」タブのあなた自身の履歴で行います。いつも買うお店は、照合後に「信頼」として記録すると次回から一致します。</p>
+  <div class="tools"><input id="rq" type="search" placeholder="事業者名で絞り込み"></div>
+  <div id="refs"></div>
+</div></section>
+
+<style>
+.help h3{font-size:20px;margin:22px 0 6px}.help ol{padding-left:1.4em}.help li{margin:6px 0}
+.call{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:14px 0}
+.call strong{font:900 34px/1 "Zen Kaku Gothic New",sans-serif;color:var(--red)}
+</style>
+<section id="v-help" class="band hide"><div class="wrap help">
+  <h2 style="font-size:28px">身に覚えのない荷物が届いたら</h2>
+  <div class="call"><span>消費者ホットライン（局番なし）</span><strong>188</strong><span class="small">最寄りの消費生活センターにつながります</span></div>
+  <h3>受け取る前</h3>
+  <ol>
+    <li>家族も含めて本当に誰も注文していないか、届いていない注文がないかを確かめる。</li>
+    <li>注文した覚えのない<b>代引き・着払い</b>は受け取らず、お金を払わない。家族にも「誰が頼んだかわからない荷物は受け取らない」と決めておく。</li>
+    <li>未開封なら、受取拒否ができるか配達した運送会社に相談する。</li>
+  </ol>
+  <h3>受け取ってしまったら</h3>
+  <ol>
+    <li>注文や契約がないのに代金目当てで一方的に送り付けられた商品は、2021年7月6日以降、すぐに処分してよく、代金を払う義務もありません。海外から届いたものも同じです。</li>
+    <li>海外の発送元へ自分で送り返すのは避ける。中身が模倣品などの場合、関税法上の問題になることがあります。</li>
+    <li>クレジットカードや銀行の明細に覚えのない請求がないか確認し、あればすぐカード会社へ。</li>
+    <li>名前と住所が知られている（ブラッシング詐欺の可能性）ので、通販サイトのパスワード変更も検討する。同封のQRコードは読み込まない。</li>
+  </ol>
+  <h3>公的な情報</h3>
+  <ul>
+    <li><a href="https://www.caa.go.jp/policies/policy/consumer_transaction/amendment/2021/notice/" target="_blank" rel="noopener">消費者庁：身に覚えのない自分宛ての商品が届いたあなた</a></li>
+    <li><a href="https://www.kokusen.go.jp/t_box/data/t_box-faq_qa2019_11.html" target="_blank" rel="noopener">国民生活センター：海外から身に覚えのない荷物が届いた</a></li>
+    <li><a href="https://www.kokusen.go.jp/t_box/data/t_box-faq_qa2019_05.html" target="_blank" rel="noopener">国民生活センター：代引きで身に覚えのない荷物が送られてきた</a></li>
+  </ul>
+  <p class="small">このツールの判定は目安です。最終的な判断や相談は上の窓口へ。</p>
+</div></section>
+
+<footer class="band small" style="padding-top:0"><div class="wrap">写真は読み取りにだけ使い、保存しません。お届け先（あなた）の情報は読み取り対象外で、記録には送り主の情報だけが残ります。</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CAT={dom:'国内通販',flea:'フリマ・匿名配送',ovs:'海外通販・海外発送',car:'運送会社',furu:'ふるさと納税'};
+const R=(c,n,...a)=>({c,n,a:[n,...a]});
+const REFS=[
+R('dom','Amazon','アマゾン','amazon.co.jp','アマゾンジャパン','アマゾンジャパン合同会社'),
+R('dom','楽天','楽天市場','楽天グループ','Rakuten','楽天ブックス','楽天24'),
+R('dom','Yahoo!ショッピング','ヤフー','Yahoo','LINEヤフー','ヤフーショッピング'),
+R('dom','LOHACO','ロハコ','アスクル','ASKUL'),R('dom','ZOZOTOWN','ZOZO','ゾゾタウン'),
+R('dom','ヨドバシカメラ','ヨドバシ','yodobashi'),R('dom','ビックカメラ','ビックカメラ.com','biccamera'),
+R('dom','ジョーシン','上新電機','Joshin'),R('dom','ヤマダデンキ','ヤマダ電機','ヤマダホールディングス'),R('dom','エディオン','EDION'),R('dom','ケーズデンキ','ケーズホールディングス'),
+R('dom','ユニクロ','UNIQLO','ファーストリテイリング'),R('dom','GU','ジーユー'),R('dom','無印良品','良品計画','MUJI'),R('dom','ニトリ','NITORI'),
+R('dom','モノタロウ','MonotaRO'),R('dom','ディノス','dinos'),R('dom','ベルメゾン','千趣会'),R('dom','ニッセン','nissen'),R('dom','セシール','cecile'),
+R('dom','QVC','QVCジャパン'),R('dom','ショップチャンネル','ジュピターショップチャンネル'),R('dom','オイシックス','Oisix','オイシックス・ラ・大地'),
+R('dom','マツモトキヨシ','マツキヨ'),R('dom','イオン','AEON','イオンスタイルオンライン'),R('dom','セブンネットショッピング','セブン&アイ'),
+R('dom','タワーレコード','TOWER RECORDS'),R('dom','HMV','ローソンエンタテインメント'),R('dom','紀伊國屋書店','紀伊国屋書店'),R('dom','ハンズ','東急ハンズ'),R('dom','ロフト','LOFT'),
+R('dom','Apple','アップル','Apple Japan'),R('dom','ソニーストア','ソニー','SONY'),R('dom','デル','Dell'),R('dom','レノボ','Lenovo'),R('dom','ドスパラ','サードウェーブ'),R('dom','パソコン工房','ユニットコム'),
+R('dom','ディーエイチシー','DHC'),R('dom','ファンケル','FANCL'),R('dom','コープ','生活協同組合','生協','COOP'),
+R('flea','メルカリ','らくらくメルカリ便','ゆうゆうメルカリ便','mercari'),R('flea','ラクマ','楽天ラクマ'),R('flea','PayPayフリマ'),R('flea','ヤフオク','ヤフオク!','Yahoo!オークション'),R('flea','ジモティー'),
+R('ovs','Amazon.com','amazon.com'),R('ovs','AliExpress','アリエクスプレス','Alibaba','アリババ'),R('ovs','Temu','テム','ティームー'),R('ovs','SHEIN','シーイン'),
+R('ovs','iHerb','アイハーブ'),R('ovs','eBay','イーベイ'),R('ovs','Etsy','エッツィー'),R('ovs','Wish'),R('ovs','Banggood'),R('ovs','Qoo10','キューテン'),
+R('ovs','Cainiao','菜鸟','菜鳥'),R('ovs','YunExpress','云途','雲途'),R('ovs','4PX','递四方'),R('ovs','Yanwen','燕文'),R('ovs','SF Express','顺丰','順豊'),
+R('ovs','China Post','中国邮政','中国郵政'),R('ovs','Korea Post','우체국'),R('ovs','DHL'),R('ovs','FedEx','フェデックス'),R('ovs','UPS'),
+R('car','ヤマト運輸','クロネコヤマト','宅急便','ネコポス'),R('car','佐川急便','SAGAWA'),R('car','日本郵便','ゆうパック','ゆうパケット','郵便局','JAPAN POST'),
+R('car','西濃運輸','カンガルー便'),R('car','福山通運'),R('car','日本通運','日通'),R('car','名鉄運輸'),R('car','エコ配'),R('car','デリバリープロバイダ'),
+R('furu','ふるさと納税','ふるさとチョイス','さとふる','楽天ふるさと納税','ふるなび')];
+const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/株式会社|有限会社|合同会社|\(株\)|\(有\)|\(同\)|co\.,?\s*ltd\.?|inc\.?|corporation|corp\.?|limited|ltd\.?|gmbh|llc/g,'').replace(/[\s\-‐ー−―・.,、。()（）「」'"!！&＆]/g,'');
+const dg=s=>String(s||'').normalize('NFKC').replace(/\D/g,'');
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const ratio=(a,b)=>!a||!b?0:1-lev(a,b)/Math.max(a.length,b.length);
+function matchRefs(raw){const n=norm(raw);let hit=null,like=null;if(!n)return{hit,like};
+  const tk=String(raw||'').normalize('NFKC').toLowerCase().split(/[\s\-‐−―・.,、。()（）「」/]+/).map(norm).filter(Boolean);
+  for(const r of REFS)for(const a0 of r.a){const a=norm(a0);if(a.length<2)continue;
+    const short=/^[\x00-\x7f]+$/.test(a)?a.length<=4:a.length<=2;
+    if(short?(tk.includes(a)||n===a):n.includes(a)){if(!hit||a.length>hit.l)hit={r,l:a.length};continue}
+    if(a.length<4)continue;
+    const tryS=s=>{const sc=ratio(s,a);if(sc>=.75&&sc<1&&(!like||sc>like.sc))like={r,a:a0,sc}};
+    if(n.length<a.length-1)tryS(n);
+    for(let L=a.length-1;L<=a.length+1;L++)for(let i=0;i+L<=n.length;i++)tryS(n.slice(i,i+L))}
+  return{hit:hit&&hit.r,like:hit?null:like}}
+
+const F=['name','company','address','postal','phone','country','carrier','tracking'];
+const LK='sender-check.v1';
+let recs=[],cur=null,store=null;
+const now=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const uid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+function readForm(){const f={};for(const k of F)f[k]=$('#f_'+k).value.trim();f.cod=$('#f_cod').checked;f.overseas=$('#f_overseas').checked;f.same=$('#f_same').checked;f.ord=(document.querySelector('input[name=ord]:checked')||{}).value||'unk';return f}
+function fillForm(o){for(const k of F)if(k in o)$('#f_'+k).value=o[k]||'';if('cod'in o)$('#f_cod').checked=!!o.cod;if('overseas'in o)$('#f_overseas').checked=!!o.overseas;if('same'in o)$('#f_same').checked=!!o.same}
+
+const OVS=/china|p\.?r\.?c|shenzhen|guangzhou|guangdong|yiwu|zhejiang|hong\s?kong|korea|usa|united states|taiwan|中国|深圳|广东|広東|浙江|义乌|義烏|香港|台湾|韓国|上海|北京/i;
+function matchPast(f){const nn=norm(f.name||f.company),nc=norm(f.company),ph=dg(f.phone),pc=dg(f.postal);let best=null;
+  for(const r of recs){let s=0;const why=[];const rn=norm(r.name||r.company),rc=norm(r.company);
+    if(nn&&rn&&(nn===rn||(nc&&rc&&nc===rc))){s+=3;why.push('名前')}else if(nn&&rn&&nn.length>=4&&ratio(nn,rn)>=.8){s+=1.5;why.push('似た名前')}
+    if(ph.length>=9&&dg(r.phone)===ph){s+=3;why.push('電話番号')}
+    if(pc.length===7&&dg(r.postal)===pc){s+=1;why.push('郵便番号')}
+    if(s>=1.5&&(!best||s>best.s))best={r,s,why}}
+  return best}
+
+function evaluate(f){const fl=[],add=(lv,t)=>fl.push({lv,t});const no=f.ord==='no';
+  const ovs=f.overseas||OVS.test(f.address+' '+f.country)||(f.country&&!/日本|japan|^jp$/i.test(f.country));
+  const past=matchPast(f),ref=matchRefs([f.company,f.name].filter(Boolean).join(' '));
+  if(past&&past.s>=3){const r=past.r,nm=r.company||r.name;
+    if(r.status==='watch')add('bad',`以前「要注意」として記録した送り主（${nm}）です。`);
+    else if(r.status==='trusted')add('ok',`「信頼」として記録済みの送り主です。今回で${(r.count||1)+1}回目（前回 ${r.last}）。`);
+    else add('info',`過去に${r.count||1}回記録があります（前回 ${r.last}）。`);
+    if(past.why.includes('名前')){
+      if(dg(f.phone).length>=9&&dg(r.phone)&&dg(r.phone)!==dg(f.phone))add('warn',`名前は同じですが、電話番号が前回（${r.phone}）と違います。`);
+      if(dg(f.postal).length===7&&dg(r.postal).length===7&&dg(r.postal)!==dg(f.postal))add('info',`郵便番号が前回（${r.postal}）と違います。出荷倉庫が違うだけのこともあります。`)}
+    else if(past.why.includes('電話番号'))add('warn',`電話番号は過去の「${nm}」と同じですが、名前が違います。`)}
+  else if(past)add('warn',`過去の「${past.r.company||past.r.name}」と名前が似ていますが一致しません。`);
+  else add('info','この送り主の記録はまだありません（初めての送り主）。');
+  if(ref.hit){add(ref.hit.c==='car'?'info':'ok',`照合リストの${CAT[ref.hit.c]}「${ref.hit.n}」に一致しました。`);
+    if(ref.hit.c==='flea')add('info','匿名配送では送り主の個人名・住所が表示されないのが普通です。');
+    if(ref.hit.c==='car')add('info','送り主欄に運送会社名しかありません。実際の差出人は伝票の別の欄か中身で確認を。')}
+  if(ref.like)add('bad',`「${ref.like.a}」によく似た別の名前です（一致度${Math.round(ref.like.sc*100)}%）。正規の事業者か、注文履歴で確かめてください。`);
+  if(f.cod)add(no?'bad':'warn',no?'注文していない代金引換・着払いです。受け取らず、支払わないでください。':'代金引換・着払いです。注文内容と金額を確かめてから支払いましょう。');
+  if(ovs)add(no?'warn':'info',no?'海外からの身に覚えのない荷物です。名前と住所を使ったブラッシング詐欺などの可能性があります。':'海外からの発送です。');
+  if(!f.name&&!f.company)add('warn','送り主の名前がありません。');
+  if(!f.address&&!f.phone&&!(ref.hit&&ref.hit.c==='flea'))add('warn','送り主の住所・電話番号がどちらもありません。');
+  const p=dg(f.phone);if(p&&!ovs&&(p.length<10||p.length>11))add('info','電話番号の桁数が国内の形式（10〜11桁）と合いません。読み取り違いでないか確認を。');
+  if(f.same)add(no?'bad':'warn','送り主が受取人（あなた）と同じ名前です。誰かがあなたの名前で注文した可能性があります。');
+  if(no&&!fl.some(x=>x.lv==='bad'))add('warn','注文の覚えがない荷物です。家族の注文や、届いていない注文がないか確かめてください。');
+  const has=l=>fl.some(x=>x.lv===l);
+  let v;if(has('bad'))v=['bad','要注意','不審な点があります'];else if(has('warn'))v=['warn','要確認','確かめたい点があります'];
+  else if((past&&past.s>=3)||ref.hit)v=['ok',past&&past.s>=3?'いつもの':'既知','目立った問題は見つかりません'];else v=['info','初見','照合できる情報がありません'];
+  const ord={bad:0,warn:1,ok:2,info:3};fl.sort((a,b)=>ord[a.lv]-ord[b.lv]);
+  return{f,fl,v,past:past&&past.s>=3?past:null,no}}
+
+const ICON={bad:'✕',warn:'！',ok:'✓',info:'・'};
+function showResult(e){const s=$('#res');s.classList.remove('hide');const r=e.past&&e.past.r;
+  s.innerHTML=`<div class="verdict"><div class="stamp c-${e.v[0]}">${esc(e.v[1])}</div><div><h2 style="font-size:26px">${esc(e.v[2])}</h2><p class="small" style="margin:4px 0 0">${esc(e.f.company||e.f.name||'（送り主名なし）')}</p></div></div>
+  <ul class="flags">${e.fl.map(x=>`<li><b class="c-${x.lv}" aria-hidden="true">${ICON[x.lv]}</b><span>${esc(x.t)}</span></li>`).join('')}</ul>
+  ${e.no||e.v[0]==='bad'?`<p class="tip">身に覚えのない荷物は、まず受け取らないのが基本です。対処法は「<a href="#help">不審なときは</a>」へ。相談は消費者ホットライン <b>188</b>。</p>`:''}
+  <div class="save"><input id="memo" placeholder="メモ（例：ふだん買う店）" value="${esc(r?r.note||'':'')}">
+   <button type="button" data-s="trusted" class="pri">信頼として記録</button><button type="button" data-s="watch">要注意として記録</button><button type="button" data-s="none">記録のみ</button></div>
+  <p class="small" id="saved" style="padding:0 18px 14px;margin:0">${r?`記録済みの送り主に追記されます（現在の分類：${esc(SL[r.status||'none'])}）。`:'記録すると次回から照合に使われます。'}</p>`;
+  s.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>saveRec(b.dataset.s));
+  s.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}
+
+const SL={trusted:'信頼',watch:'要注意',none:'未分類'},SC={trusted:'c-ok',watch:'c-bad',none:'c-info'};
+async function saveRec(st){if(!cur)return;const f=cur.f,t=now(),m=cur.past&&recs.find(x=>x.id===cur.past.r.id);let r;
+  if(m){r={...m,history:[...(m.history||[])]};for(const k of F)if(k!=='tracking'&&f[k]&&!r[k])r[k]=f[k];r.count=(r.count||1)+1;r.last=t;r.history.push(t);r.history=r.history.slice(-50)}
+  else{r={id:uid(),count:1,first:t,last:t,history:[t]};for(const k of F)if(k!=='tracking')r[k]=f[k]}
+  r.overseas=!!(f.overseas||r.overseas);r.status=st;r.note=($('#memo')||{}).value||r.note||'';r.lastFlags=cur.fl.filter(x=>x.lv!=='info').map(x=>x.t).slice(0,5);
+  const i=recs.findIndex(x=>x.id===r.id);if(i>=0)recs[i]=r;else recs.unshift(r);
+  try{await store.put(r);$('#saved').textContent=`「${SL[st]}」として記録しました（${t}）。`;cur.past={r,s:3,why:['名前']}}catch(e){$('#saved').textContent='保存できませんでした：'+(e.message||e)}
+  renderLog()}
+
+function renderLog(){$('#cnt').textContent=recs.length?`(${recs.length})`:'';const q=norm($('#q').value),fs=$('#fs').value;
+  const L=recs.filter(r=>(!fs||(r.status||'none')===fs)&&(!q||norm(F.map(k=>r[k]).join(' ')+r.note).includes(q)||dg(r.phone).includes(dg($('#q').value)||'@'))).sort((a,b)=>String(b.last).localeCompare(String(a.last)));
+  $('#list').innerHTML=L.length?L.map(r=>`<div class="card" data-id="${esc(r.id)}"><h3>${esc(r.company||r.name||'（名前なし）')} <span class="chip ${SC[r.status||'none']}">${SL[r.status||'none']}</span>${r.overseas?'<span class="chip c-info">海外</span>':''}</h3>
+   ${r.company&&r.name?`<div>${esc(r.name)}</div>`:''}<div class="meta"><span>${esc([r.postal&&'〒'+r.postal,r.address].filter(Boolean).join(' ')||'住所なし')}</span><span>${esc(r.phone||'電話なし')}</span><span>${r.count||1}回・前回 ${esc(r.last)}</span></div>
+   ${r.note?`<div class="small">メモ：${esc(r.note)}</div>`:''}${r.lastFlags&&r.lastFlags.length?`<div class="small">前回の指摘：${esc(r.lastFlags[0])}</div>`:''}
+   <div class="row"><button data-a="trusted">信頼</button><button data-a="watch">要注意</button><button data-a="none">未分類</button><button data-a="note">メモ編集</button><button data-a="del">削除</button></div></div>`).join('')
+   :`<div class="empty">${recs.length?'条件に合う記録はありません。':'まだ記録はありません。<br>「読み取り」で照合したあと、記録ボタンを押すとここに残ります。'}</div>`}
+$('#list').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const id=b.closest('.card').dataset.id,r=recs.find(x=>x.id===id);if(!r)return;const a=b.dataset.a;
+  if(a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='本当に削除';b.classList.add('pri');return}recs=recs.filter(x=>x.id!==id);renderLog();try{await store.del(id)}catch(_){}return}
+  if(a==='note'){const c=b.closest('.card');if(c.querySelector('.ne'))return;const w=document.createElement('div');w.className='row ne';w.innerHTML='<input aria-label="メモ" style="flex:1 1 200px;width:auto"><button class="pri">保存</button>';w.querySelector('input').value=r.note||'';
+    w.querySelector('button').onclick=async()=>{const n={...r,note:w.querySelector('input').value};recs[recs.indexOf(r)]=n;renderLog();try{await store.put(n)}catch(_){}};c.append(w);w.querySelector('input').focus();return}
+  const n={...r,status:a};recs[recs.indexOf(r)]=n;renderLog();try{await store.put(n)}catch(_){}});
+$('#q').oninput=renderLog;$('#fs').onchange=renderLog;
+
+function renderRefs(){const q=norm($('#rq').value);$('#refs').innerHTML=Object.keys(CAT).map(c=>{const L=REFS.filter(r=>r.c===c&&(!q||r.a.some(a=>norm(a).includes(q))));
+  return L.length?`<div class="card"><h3>${CAT[c]} <span class="small">${L.length}件</span></h3><div class="meta" style="gap:6px 14px;color:var(--ink)">${L.map(r=>`<span title="${esc(r.a.join(' / '))}">${esc(r.n)}${r.a.length>1?`<span class="small">（${esc(r.a.slice(1,3).join('、'))}${r.a.length>3?' ほか':''}）</span>`:''}</span>`).join('')}</div></div>`:''}).join('')||'<div class="empty">該当なし</div>'}
+$('#rq').oninput=renderRefs;
+
+async function shrink(file){try{const b=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.85))}catch(_){return file}}
+const PROMPT=`これは日本の宅配便・郵便物の送り状（配送ラベル）の写真です。「ご依頼主」「送り主」「差出人」「From」「Sender」「Shipper」欄の情報だけを読み取ってください。お届け先（受取人）の名前・住所・電話番号は絶対に出力しないでください。ただし、送り主の名前が受取人の名前と同じかどうかだけは判定してください。
+次のキーを持つJSONだけを返してください（説明文なし）:
+{"name":"送り主の個人名または表示名","company":"会社名・店舗名・サービス名","address":"送り主の住所","postal":"送り主の郵便番号","phone":"送り主の電話番号","country":"送り主の国または地域（日本なら「日本」）","overseas":海外からの発送ならtrue,"carrier":"運送会社名","tracking":"伝票番号・追跡番号","cod":代金引換または着払いの表示があればtrue,"same_as_recipient":送り主名が受取人名と同じならtrue,"note":"読み取りにくかった点（短く）"}
+読めない項目は空文字にし、推測で埋めないでください。送り状が写っていない場合は note にその旨を書いてください。`;
+let sampleFn=null,tess=null;
+function loadTess(){return tess||(tess=new Promise((ok,ng)=>{if(window.Tesseract)return ok(window.Tesseract);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tess=null;ng(new Error('OCRライブラリを読み込めません（ネット接続を確認）'))};document.head.append(s)}))}
+function parseLabel(t){t=t.normalize('NFKC').replace(/([^\x00-\x7f]) (?=[^\x00-\x7f])/g,'$1');
+  const L=t.split(/\n/).map(x=>x.trim()).filter(Boolean);const i=L.findIndex(x=>/ご依頼主|ご依頼人|依頼主|差出人|送り主|発送元|発送者|\bfrom\b|sender|shipper/i.test(x));
+  const o={cod:/代金引換|代引|着払/.test(t),overseas:OVS.test(t)};if(i<0)return{o,found:false};
+  const seg=L.slice(i,i+6),src=seg.join('\n');
+  o.postal=(src.match(/〒?\s*(\d{3}-?\d{4})/)||[])[1]||'';
+  o.phone=(src.match(/\+?[\d(][\d\-\s()]{7,}\d/g)||[]).map(x=>x.trim()).find(x=>{const d=dg(x);return d.length>=10&&d.length<=13})||'';
+  const lab=/^.*?(ご依頼主|ご依頼人|依頼主|差出人|送り主|発送元|発送者|from|sender|shipper)\s*[:：様]?\s*/i;
+  o.company=(seg.find(x=>/株式会社|有限会社|合同会社|\(株\)|co\.,?\s?ltd|inc\.?|store|shop|店/i.test(x)&&!/\d{3}/.test(x))||'').replace(lab,'');
+  o.address=(seg.find(x=>/[都道府県市区町村]|district|city|province|road|street/i.test(x)&&/\d/.test(x))||'').replace(/^〒?\s*\d{3}-?\d{4}\s*/,'');
+  const first=seg[0].replace(/^.*?(ご依頼主|ご依頼人|依頼主|差出人|送り主|発送元|発送者|from|sender|shipper)\s*[:：様]?\s*/i,'');
+  o.name=o.company?'':(first||seg.find(x=>x!==o.address&&!/\d{3}/.test(x))||'').slice(0,40);
+  for(const k of ['postal','phone','company','address','name'])o[k]=(o[k]||'').replace(/^(TEL|電話|〒)\s*[:：]?\s*/i,'').trim();
+  return{o,found:true}}
+async function ocrRead(file){const st=$('#stat');$('#go').disabled=true;
+  try{st.textContent='文字認識の準備中…（初回は日本語データの読み込みに時間がかかります）';const T=await loadTess();
+    const blob=await shrink(file);const w=await T.createWorker('jpn+eng',1,{logger:m=>{if(m.status==='recognizing text')st.textContent='文字を読み取り中… '+Math.round(m.progress*100)+'%'}});
+    const {data}=await w.recognize(blob);await w.terminate();const txt=data.text||'';$('#raw').value=txt;$('#rawbox').classList.remove('hide');
+    const {o,found}=parseLabel(txt);fillForm(o);
+    st.textContent=found?'読み取りました（簡易OCR）。誤りが多いことがあるので、写真と見比べて直してから「照合する」を押してください。':'「ご依頼主」欄を見つけられませんでした。下の「読み取った文字」を見ながら手で入力してください。';if(found)run()}
+  catch(e){st.textContent='読み取りに失敗しました：'+((e&&e.message)||e)+'　手入力もできます。'}finally{$('#go').disabled=false}}
+async function onPhoto(file){if(!file)return;const st=$('#stat');const img=$('#prev');try{img.src=URL.createObjectURL(file);img.classList.remove('hide')}catch(_){}
+  if(!sampleFn){await ocrRead(file);return}
+  st.textContent='読み取り中…（10〜20秒ほど）';$('#go').disabled=true;
+  try{const blob=await shrink(file);const j=await sampleFn.json(PROMPT,{images:[blob]});
+    if(!j||typeof j!=='object')throw new Error('読み取り結果が空でした');
+    const o={};for(const k of F)o[k]=typeof j[k]==='string'?j[k]:'';o.cod=j.cod===true;o.overseas=j.overseas===true;o.same=j.same_as_recipient===true;fillForm(o);
+    st.textContent='読み取りました。誤りがあれば直して「照合する」を押し直してください。'+(j.note?'（'+String(j.note).slice(0,80)+'）':'');run()}
+  catch(e){st.textContent=e&&e.code==='not_granted'?'自動読み取りが許可されませんでした。下の欄に手入力してください。':e&&e.code==='rate_limited'?'混み合っています。少し待ってから再度撮影するか、手入力してください。':'読み取りに失敗しました：'+((e&&e.message)||e)+'　手入力もできます。'}
+  finally{$('#go').disabled=false}}
+$('#cam').onchange=e=>{onPhoto(e.target.files[0]);e.target.value=''};$('#pick').onchange=e=>{onPhoto(e.target.files[0]);e.target.value=''};
+function run(){cur=evaluate(readForm());showResult(cur)}
+$('#go').onclick=run;
+document.querySelectorAll('input[name=ord]').forEach(i=>i.onchange=()=>{if(cur)run()});
+$('#clr').onclick=()=>{$('#rawbox').classList.add('hide');fillForm({name:'',company:'',address:'',postal:'',phone:'',country:'',carrier:'',tracking:'',cod:false,overseas:false,same:false});$('#prev').classList.add('hide');$('#res').classList.add('hide');cur=null;$('#stat').textContent='クリアしました。'};
+$('#demo').onclick=()=>{fillForm({name:'',company:'Amazom Japan Store',address:'Bao\'an District, Shenzhen, Guangdong, China',postal:'518000',phone:'',country:'中国',carrier:'日本郵便',tracking:'',cod:false,overseas:true,same:false});document.querySelector('input[name=ord][value=no]').checked=true;$('#stat').textContent='サンプルの送り主を入力しました（架空のデータです）。';run()};
+
+/* 保存先：アカウント（db）→ なければこの端末 */
+const local={load(){try{return JSON.parse(localStorage.getItem(LK)||'[]')}catch(_){return[]}},save(){try{localStorage.setItem(LK,JSON.stringify(recs))}catch(_){}}};
+recs=local.load();store={put:async()=>local.save(),del:async()=>local.save()};$('#where').textContent='この端末のブラウザに保存しています。';
+renderLog();renderRefs();
+(async()=>{const C=window.claude;if(!C||!C.use)return;
+  C.use('sample').then(async s=>{if(!s)return;try{const l=await s.limits();if(l&&l.images)sampleFn=s}catch(_){}}).catch(()=>{});
+  try{const db=await C.use('db'),user=db&&await C.use('user');if(!db||!user)return;const id=await user.id();if(!id)return;
+    const col=db.collection('data/users/'+id);let first=true;const t=setTimeout(()=>{$('#where').textContent='アカウントの保存先に接続できません。この端末に保存しています。'},10000);
+    const unsub=col.onSnapshot(async snap=>{clearTimeout(t);if(first&&snap.metadata&&snap.metadata.fromCache&&!snap.docs.length)return;
+      const remote=snap.docs.map(d=>({...d.data(),id:d.id}));
+      if(first){first=false;const mine=local.load().filter(x=>!remote.some(y=>y.id===x.id));for(const x of mine){try{await col.doc(x.id).set(x)}catch(_){}}if(mine.length){remote.push(...mine);try{localStorage.removeItem(LK)}catch(_){}}}
+      recs=remote;store={put:r=>col.doc(r.id).set(r),del:i=>col.doc(i).delete()};
+      $('#where').textContent='あなたのClaudeアカウントに保存しています（あなただけが見られ、他の端末でも使えます）。';renderLog()},
+      err=>{clearTimeout(t);$('#where').textContent='アカウントに保存できません（'+((err&&err.message)||err)+'）。この端末に保存しています。'});
+    window.__senderUnsub=unsub}catch(_){}})();
+
+/* 書き出し・読み込み */
+const csv=()=>{const H=['company','name','address','postal','phone','country','carrier','status','count','first','last','note'],q=v=>`"${String(v??'').replace(/"/g,'""')}"`;return'﻿'+[H.join(','),...recs.map(r=>H.map(k=>q(k==='status'?SL[r.status||'none']:r[k])).join(','))].join('\r\n')};
+async function dl(name,data){const io=$('#io');try{const d=window.claude&&window.claude.use&&await window.claude.use('downloads');if(d){await d.save({filename:name,data});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith('.csv')?'text/csv':'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(_){io.value=data;io.classList.remove('hide');io.focus();io.select()}}
+$('#exj').onclick=()=>dl('sender-records.json',JSON.stringify(recs,null,1));$('#exc').onclick=()=>dl('sender-records.csv',csv());
+$('#cpy').onclick=()=>{const io=$('#io');io.value=JSON.stringify(recs,null,1);io.classList.remove('hide');io.select()};
+$('#imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const a=JSON.parse(await f.text());if(!Array.isArray(a))throw new Error('配列ではありません');let n=0;
+  for(const x of a){if(!x||typeof x!=='object')continue;const r={};for(const k of [...F,'status','note','count','first','last','overseas'])if(x[k]!=null)r[k]=k==='count'?+x[k]||1:k==='overseas'?!!x[k]:String(x[k]);r.status=SL[r.status]?r.status:'none';r.history=Array.isArray(x.history)?x.history.map(String).slice(-50):[];r.id=typeof x.id==='string'&&/^[\w-]{3,40}$/.test(x.id)?x.id:uid();
+    const i=recs.findIndex(y=>y.id===r.id);if(i>=0)recs[i]=r;else recs.push(r);try{await store.put(r)}catch(_){}n++}
+  renderLog();$('#where').textContent=n+'件を読み込みました。'}catch(err){$('#where').textContent='読み込めませんでした：'+err.message}};
+
+/* 画面切り替え */
+const V=['scan','log','refs','help'];
+function route(){const h=location.hash.slice(1),v=V.includes(h)?h:'scan';for(const x of V)$('#v-'+x).classList.toggle('hide',x!==v);document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+addEventListener('hashchange',route);route();
+}
+</script>
+</body>
+</html>
